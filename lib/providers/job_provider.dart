@@ -17,8 +17,12 @@ class JobProvider with ChangeNotifier {
     try {
       final jobsData = await _apiService.getJobs(status: status);
       _jobs = jobsData.map((job) => Job.fromJson(job)).toList();
+      print("📋 Loaded ${_jobs.length} jobs");
+      for (var job in _jobs) {
+        print("Job: ${job.id} - ${job.title} - ${job.status}");
+      }
     } catch (e) {
-      // Handle error
+      print("❌ Error loading jobs: $e");
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -30,6 +34,14 @@ class JobProvider with ChangeNotifier {
       final newJob = await _apiService.createJob(jobData);
       _jobs.insert(0, Job.fromJson(newJob));
       notifyListeners();
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  Future<void> applyForJob(String jobId, String message) async {
+    try {
+      await _apiService.applyForJob(jobId, message);
     } catch (e) {
       rethrow;
     }

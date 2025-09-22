@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/job_provider.dart';
 import '../../models/job.dart';
-import '../../config/routes.dart';
+import '../../services/api_service.dart';
 
 class JobDetailScreen extends StatefulWidget {
   const JobDetailScreen({super.key});
@@ -15,15 +15,51 @@ class JobDetailScreen extends StatefulWidget {
 class _JobDetailScreenState extends State<JobDetailScreen> {
   Job? _job;
   bool _isApplying = false;
+  List<JobApplication> _applications = [];
+  bool _isLoadingApplications = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final job = ModalRoute.of(context)?.settings.arguments as Job?;
-    if (job != null) {
+    if (job != null && _job == null) {
       setState(() {
         _job = job;
       });
+      _loadApplicationsIfNeeded();
+    }
+  }
+
+  Future<void> _loadApplicationsIfNeeded() async {
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final user = authProvider.user;
+
+    if (user?.role == 'client' && _job != null && user!.id == _job!.clientId) {
+      await _loadApplications();
+    }
+  }
+
+  Future<void> _loadApplications() async {
+    if (_job == null) return;
+
+    setState(() => _isLoadingApplications = true);
+
+    try {
+      final apiService = ApiService();
+      final applicationsData = await apiService.getJobApplications(_job!.id);
+      setState(() {
+        _applications = applicationsData.map((app) => JobApplication.fromJson(app)).toList();
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading applications: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoadingApplications = false);
+      }
     }
   }
 
@@ -34,8 +70,7 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
     try {
       final jobProvider = Provider.of<JobProvider>(context, listen: false);
-      // Note: This would need to be implemented in the API service
-      // await jobProvider.applyForJob(_job!.id, "I'm interested in this job");
+      await jobProvider.applyForJob(_job!.id, "I'm interested in this job");
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -290,6 +325,94 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
               )),
             ],
 
+            // Applications section (for job owners)
+            if (isJobOwner) ...[
+              const SizedBox(height: 24),
+              Text(
+                'Applications',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (_isLoadingApplications)
+                const Center(child: CircularProgressIndicator())
+              else if (_applications.isEmpty)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('No applications yet'),
+                  ),
+                )
+              else
+                ..._applications.map((application) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundImage: application.editor?.profile.avatar != null
+                                  ? NetworkImage(application.editor!.profile.avatar!)
+                                  : null,
+                              child: application.editor?.profile.avatar == null
+                                  ? Text(application.editor?.profile.name?[0] ?? 'E')
+                                  : null,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    application.editor?.profile.name ?? 'Editor',
+                                    style: Theme.of(context).textTheme.titleMedium,
+                                  ),
+                                  Text(
+                                    'Applied ${application.createdAt != null ? _formatDate(application.createdAt!) : ""}',
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: Colors.grey[600],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _buildApplicationStatusBadge(application.status),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          application.message,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 12),
+                        if (application.status == 'pending')
+                          Row(
+                            children: [
+                              ElevatedButton(
+                                onPressed: () => _acceptApplication(application),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.green,
+                                  foregroundColor: Colors.white,
+                                ),
+                                child: const Text('Accept'),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton(
+                                onPressed: () => _rejectApplication(application),
+                                child: const Text('Reject'),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                )),
+            ],
+
             const SizedBox(height: 32),
           ],
         ),
@@ -391,5 +514,74 @@ class _JobDetailScreenState extends State<JobDetailScreen> {
 
   String _formatDate(DateTime date) {
     return '${date.month}/${date.day}/${date.year}';
+  }
+
+  Widget _buildApplicationStatusBadge(String status) {
+    Color color;
+    String text;
+
+    switch (status) {
+      case 'pending':
+        color = Colors.orange;
+        text = 'Pending';
+        break;
+      case 'accepted':
+        color = Colors.green;
+        text = 'Accepted';
+        break;
+      case 'rejected':
+        color = Colors.red;
+        text = 'Rejected';
+        break;
+      default:
+        color = Colors.grey;
+        text = status.toUpperCase();
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _acceptApplication(JobApplication application) async {
+    try {
+      final apiService = ApiService();
+      await apiService.assignEditor(_job!.id, application.editorId);
+      // Refresh applications
+      await _loadApplications();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Application accepted')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error accepting application: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _rejectApplication(JobApplication application) async {
+    // For now, just show a message - backend might need a reject endpoint
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Reject functionality not implemented yet')),
+      );
+    }
   }
 }

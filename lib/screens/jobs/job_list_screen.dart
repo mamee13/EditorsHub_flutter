@@ -142,12 +142,16 @@ class _JobListScreenState extends State<JobListScreen> with TickerProviderStateM
   Widget _buildJobCard(Job job, {required bool isClientView}) {
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      child: InkWell(
+      child: GestureDetector(
         onTap: () {
           // Navigate to job detail
-          Navigator.pushNamed(context, Routes.jobDetail, arguments: job);
+          print('Navigating to job detail for job: ${job.id}');
+          try {
+            Navigator.pushNamed(context, Routes.jobDetail, arguments: job);
+          } catch (e) {
+            print('Navigation error: $e');
+          }
         },
-        borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
