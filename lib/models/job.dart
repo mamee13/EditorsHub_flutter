@@ -42,20 +42,54 @@ class Job {
   });
 
   factory Job.fromJson(Map<String, dynamic> json) {
+    String clientId;
+    User? client;
+    if (json['clientId'] is String) {
+      clientId = json['clientId'];
+      client = null;
+    } else if (json['clientId'] is Map<String, dynamic>) {
+      clientId = json['clientId']['_id'] ?? json['clientId']['id'];
+      try {
+        client = User.fromJson(json['clientId']);
+      } catch (e) {
+        client = null;
+      }
+    } else {
+      clientId = '';
+      client = null;
+    }
+
+    String? editorId;
+    User? editor;
+    if (json['editorId'] is String) {
+      editorId = json['editorId'];
+      editor = null;
+    } else if (json['editorId'] is Map<String, dynamic>) {
+      editorId = json['editorId']['_id'] ?? json['editorId']['id'];
+      try {
+        editor = User.fromJson(json['editorId']);
+      } catch (e) {
+        editor = null;
+      }
+    } else {
+      editorId = null;
+      editor = null;
+    }
+
     return Job(
-      id: json['_id'] ?? json['id'],
-      title: json['title'],
-      description: json['description'],
+      id: json['_id'] ?? json['id'] ?? '',
+      title: json['title'] ?? 'Untitled Job',
+      description: json['description'] ?? 'No description provided',
       initialFiles: List<String>.from(json['initialFiles'] ?? []),
       status: json['status'] ?? 'open',
-      clientId: json['clientId'],
-      client: json['clientId'] != null ? User.fromJson(json['clientId']) : null,
-      editorId: json['editorId'],
-      editor: json['editorId'] != null ? User.fromJson(json['editorId']) : null,
+      clientId: clientId,
+      client: client,
+      editorId: editorId,
+      editor: editor,
       budget: (json['budget'] ?? 0).toDouble(),
-      deadline: DateTime.parse(json['deadline']),
+      deadline: json['deadline'] != null ? DateTime.parse(json['deadline']) : DateTime.now().add(const Duration(days: 7)),
       deliverySpeed: json['deliverySpeed'] ?? 'standard',
-      category: json['category'] ?? '',
+      category: json['category'] ?? 'General',
       finalFiles: (json['finalFiles'] as List<dynamic>?)
           ?.map((file) => JobFile.fromJson(file))
           .toList() ?? [],
@@ -140,12 +174,29 @@ class JobApplication {
   });
 
   factory JobApplication.fromJson(Map<String, dynamic> json) {
+    String editorId;
+    User? editor;
+    if (json['editorId'] is String) {
+      editorId = json['editorId'];
+      editor = null;
+    } else if (json['editorId'] is Map<String, dynamic>) {
+      editorId = json['editorId']['_id'] ?? json['editorId']['id'] ?? '';
+      try {
+        editor = User.fromJson(json['editorId']);
+      } catch (e) {
+        editor = null;
+      }
+    } else {
+      editorId = '';
+      editor = null;
+    }
+
     return JobApplication(
-      id: json['_id'] ?? json['id'],
-      jobId: json['jobId'],
-      editorId: json['editorId'],
-      editor: json['editorId'] != null ? User.fromJson(json['editorId']) : null,
-      message: json['message'],
+      id: json['_id'] ?? json['id'] ?? '',
+      jobId: json['jobId'] ?? '',
+      editorId: editorId,
+      editor: editor,
+      message: json['message'] ?? 'No message provided',
       status: json['status'] ?? 'pending',
       createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : null,
       updatedAt: json['updatedAt'] != null ? DateTime.parse(json['updatedAt']) : null,

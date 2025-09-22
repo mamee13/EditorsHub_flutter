@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:dio/dio.dart';
 import '../models/user.dart';
 import '../services/api_service.dart';
 
@@ -31,6 +30,9 @@ class AuthProvider with ChangeNotifier {
     try {
       _token = await _storage.read(key: 'token');
       print("🔑 Token from storage: ${_token != null ? 'exists' : 'null'}");
+
+      // Set token in api service
+      _apiService.setToken(_token);
 
       if (_token != null) {
         try {
@@ -73,6 +75,9 @@ class AuthProvider with ChangeNotifier {
       _token = response['token'];
       _user = User.fromJson(response['user']);
 
+      // Set token in api service
+      _apiService.setToken(_token);
+
       await _storage.write(key: 'token', value: _token);
       _isLoading = false;
       notifyListeners();
@@ -103,6 +108,7 @@ class AuthProvider with ChangeNotifier {
   Future<void> logout() async {
     _user = null;
     _token = null;
+    _apiService.setToken(null);
     await _storage.delete(key: 'token');
     notifyListeners();
   }
@@ -127,6 +133,7 @@ class AuthProvider with ChangeNotifier {
       final response = await _apiService.verifyEmail(email, code);
       _token = response['token'];
       _user = User.fromJson(response['user']);
+      _apiService.setToken(_token);
       await _storage.write(key: 'token', value: _token);
       notifyListeners();
     } catch (e) {

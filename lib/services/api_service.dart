@@ -11,10 +11,26 @@ class ApiError implements Exception {
 }
 
 class ApiService {
+  static final ApiService _instance = ApiService._internal();
+
+  factory ApiService() {
+    return _instance;
+  }
+
+  ApiService._internal() {
+    _initializeDio();
+  }
+
   late Dio _dio;
   final List<String> _errorLog = [];
+  String? _token;
 
   List<String> get errorLog => List.unmodifiable(_errorLog);
+
+  void setToken(String? token) {
+    _token = token;
+    print("🔑 ApiService token set: ${token != null ? 'present' : 'null'}");
+  }
 
   void _logError(String error) {
     _errorLog.add('${DateTime.now()}: $error');
@@ -23,7 +39,7 @@ class ApiService {
     }
   }
 
-  ApiService() {
+  void _initializeDio() {
     // Use render.com URL directly for now
     const baseUrl = 'https://editorshub.onrender.com/api';
     print("🌐 API Base URL: $baseUrl");
@@ -36,8 +52,14 @@ class ApiService {
 
     _dio.interceptors.add(InterceptorsWrapper(
       onRequest: (options, handler) {
-        // Add auth token if available
-        // This will be handled by individual methods
+        print("🌐 Making request to: ${options.method} ${options.path}");
+        if (_token != null) {
+          options.headers['Authorization'] = 'Bearer $_token';
+          print("🔑 Added Authorization header");
+        } else {
+          print("⚠️ No token available for request");
+        }
+        print("📋 Headers: ${options.headers}");
         return handler.next(options);
       },
       onError: (error, handler) {
@@ -103,6 +125,7 @@ class ApiService {
   // Job endpoints
   Future<List<dynamic>> getJobs({String? status}) async {
     final response = await _dio.get('/jobs', queryParameters: status != null ? {'status': status} : null);
+    print("📋 Jobs response data: ${response.data}");
     return response.data;
   }
 
@@ -118,6 +141,16 @@ class ApiService {
 
   Future<Map<String, dynamic>> applyForJob(String jobId, String message) async {
     final response = await _dio.post('/jobs/$jobId/apply', data: {'message': message});
+    return response.data;
+  }
+
+  Future<List<dynamic>> getJobApplications(String jobId) async {
+    final response = await _dio.get('/jobs/$jobId/applications');
+    return response.data;
+  }
+
+  Future<Map<String, dynamic>> assignEditor(String jobId, String editorId) async {
+    final response = await _dio.put('/jobs/$jobId/assign', data: {'editorId': editorId});
     return response.data;
   }
 

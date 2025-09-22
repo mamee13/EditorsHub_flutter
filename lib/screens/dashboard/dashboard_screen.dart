@@ -226,7 +226,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 subtitle: Text('\$${job.budget} • ${job.status}'),
                 trailing: const Icon(Icons.arrow_forward_ios),
                 onTap: () {
-                  // Navigate to job detail
+                  Navigator.pushNamed(context, Routes.jobDetail, arguments: job);
                 },
               ),
             );

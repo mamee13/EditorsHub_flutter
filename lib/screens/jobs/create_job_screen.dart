@@ -83,7 +83,11 @@ class _CreateJobScreenState extends State<CreateJobScreen> {
     setState(() => _isLoading = true);
 
     try {
+      final authProvider = Provider.of<AuthProvider>(context, listen: false);
       final jobProvider = Provider.of<JobProvider>(context, listen: false);
+
+      print("🔑 Token before createJob: ${authProvider.token != null ? 'present' : 'null'}");
+      print("👤 User role: ${authProvider.user?.role}");
 
       // For now, we'll create the job without file uploads
       // File upload implementation would require backend integration
