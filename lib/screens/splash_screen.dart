@@ -18,14 +18,53 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _checkAuth() async {
-    await Future.delayed(const Duration(seconds: 2)); // Show splash for 2 seconds
+    print("🔄 Checking authentication...");
 
-    if (mounted) {
+    try {
+      // Wait for auth provider to initialize
       final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      if (authProvider.isAuthenticated) {
-        Navigator.pushReplacementNamed(context, Routes.dashboard);
-      } else {
-        Navigator.pushReplacementNamed(context, Routes.login);
+
+      // Wait for initialization to complete (max 5 seconds)
+      int attempts = 0;
+      while (!authProvider.isInitialized && attempts < 50) {
+        await Future.delayed(const Duration(milliseconds: 100));
+        attempts++;
+      }
+
+      print("👤 Auth status: ${authProvider.isAuthenticated}");
+      print("🔑 Token exists: ${authProvider.token != null}");
+      print("🔄 Auth initialized: ${authProvider.isInitialized}");
+
+      // Show splash for at least 1 more second
+      await Future.delayed(const Duration(seconds: 1));
+
+      if (mounted) {
+        if (authProvider.isAuthenticated) {
+          print("✅ Navigating to dashboard");
+          Future.microtask(() {
+            if (mounted && context.mounted) {
+              Navigator.of(context).pushReplacementNamed(Routes.dashboard);
+            }
+          });
+        } else {
+          print("❌ Navigating to login");
+          Future.microtask(() {
+            if (mounted && context.mounted) {
+              Navigator.of(context).pushReplacementNamed(Routes.login);
+            }
+          });
+        }
+      }
+    } catch (e) {
+      print("❌ Error during auth check: $e");
+      // Force navigation to login on any error
+      if (mounted) {
+        print("🔄 Force navigating to login due to error");
+        Future.microtask(() {
+          if (mounted && context.mounted) {
+            Navigator.of(context).pushReplacementNamed(Routes.login);
+          }
+        });
       }
     }
   }

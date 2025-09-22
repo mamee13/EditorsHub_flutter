@@ -58,19 +58,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     setState(() => _isLoading = true);
 
-    try {
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      final user = authProvider.user;
-      if (user == null) return;
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    final user = authProvider.user;
+    if (user == null) return;
 
-      await authProvider.updateProfile({
-        'name': _nameController.text.trim(),
-        'bio': _bioController.text.trim(),
-        'portfolio': _portfolioController.text.trim(),
-        // Avatar upload would be handled separately
-      });
+    await authProvider.updateProfile({
+      'name': _nameController.text.trim(),
+      'bio': _bioController.text.trim(),
+      'portfolio': _portfolioController.text.trim(),
+      // Avatar upload would be handled separately
+    });
 
-      if (mounted) {
+    if (mounted) {
+      if (authProvider.errorMessage != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(authProvider.errorMessage!)),
+        );
+      } else {
         setState(() => _isEditing = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -79,17 +83,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         );
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      setState(() => _isLoading = false);
     }
+  }
+
+  void _showErrorLogDialog(BuildContext context, List<String> errorLog) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Error Log'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 300,
+          child: errorLog.isEmpty
+              ? const Center(child: Text('No errors logged'))
+              : ListView.builder(
+                  itemCount: errorLog.length,
+                  itemBuilder: (context, index) {
+                    return ListTile(
+                      title: Text(errorLog[errorLog.length - 1 - index]), // Show latest first
+                      dense: true,
+                    );
+                  },
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -291,6 +316,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           trailing: const Icon(Icons.arrow_forward_ios),
                           onTap: () {
                             // Navigate to change password screen
+                          },
+                        ),
+                        const Divider(),
+                        ListTile(
+                          leading: const Icon(Icons.bug_report, color: Colors.blue),
+                          title: const Text('Error Log'),
+                          trailing: const Icon(Icons.arrow_forward_ios),
+                          onTap: () {
+                            _showErrorLogDialog(context, authProvider.errorLog);
                           },
                         ),
                         const Divider(),

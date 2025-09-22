@@ -1,12 +1,35 @@
 import 'package:dio/dio.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+class ApiError implements Exception {
+  final String message;
+  final int? statusCode;
+
+  ApiError(this.message, {this.statusCode});
+
+  @override
+  String toString() => message;
+}
 
 class ApiService {
   late Dio _dio;
+  final List<String> _errorLog = [];
+
+  List<String> get errorLog => List.unmodifiable(_errorLog);
+
+  void _logError(String error) {
+    _errorLog.add('${DateTime.now()}: $error');
+    if (_errorLog.length > 10) {
+      _errorLog.removeAt(0); // Keep only last 10 errors
+    }
+  }
 
   ApiService() {
+    // Use render.com URL directly for now
+    const baseUrl = 'https://editorshub.onrender.com/api';
+    print("🌐 API Base URL: $baseUrl");
+
     _dio = Dio(BaseOptions(
-      baseUrl: dotenv.env['API_BASE_URL'] ?? 'http://localhost:5000/api',
+      baseUrl: baseUrl,
       connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 10),
     ));
@@ -18,10 +41,29 @@ class ApiService {
         return handler.next(options);
       },
       onError: (error, handler) {
-        if (error.response?.statusCode == 401) {
-          // Handle unauthorized
+        String errorMessage = 'An unexpected error occurred';
+
+        if (error.response != null) {
+          final data = error.response!.data;
+          if (data is Map && data.containsKey('message')) {
+            errorMessage = data['message'];
+          } else if (error.response!.statusCode == 401) {
+            errorMessage = 'Invalid credentials';
+          } else if (error.response!.statusCode == 404) {
+            errorMessage = 'Resource not found';
+          } else if (error.response!.statusCode == 500) {
+            errorMessage = 'Server error. Please try again later.';
+          }
+        } else if (error.type == DioExceptionType.connectionTimeout) {
+          errorMessage = 'Connection timeout. Please check your internet connection.';
+        } else if (error.type == DioExceptionType.receiveTimeout) {
+          errorMessage = 'Server took too long to respond.';
+        } else if (error.type == DioExceptionType.connectionError) {
+          errorMessage = 'Unable to connect to server. Please check your internet connection.';
         }
-        return handler.next(error);
+
+        _logError(errorMessage);
+        throw ApiError(errorMessage, statusCode: error.response?.statusCode);
       },
     ));
   }

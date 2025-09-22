@@ -52,7 +52,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
             backgroundColor: Colors.green,
           ),
         );
-        Navigator.pushReplacementNamed(context, Routes.verifyEmail);
+        // Use Future.microtask for safe navigation
+        Future.microtask(() {
+          if (mounted && context.mounted) {
+            Navigator.of(context).pushReplacementNamed(Routes.verifyEmail);
+          }
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -251,7 +256,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     TextButton(
                       onPressed: () {
-                        Navigator.pushReplacementNamed(context, Routes.login);
+                        // Use Future.microtask for safe navigation
+                        Future.microtask(() {
+                          if (mounted && context.mounted) {
+                            Navigator.of(context).pushReplacementNamed(Routes.login);
+                          }
+                        });
                       },
                       child: const Text('Sign in'),
                     ),

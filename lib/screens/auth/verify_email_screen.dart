@@ -42,7 +42,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
             backgroundColor: Colors.green,
           ),
         );
-        Navigator.pushReplacementNamed(context, Routes.dashboard);
+        // Use Future.microtask for safe navigation
+        Future.microtask(() {
+          if (mounted && context.mounted) {
+            Navigator.of(context).pushReplacementNamed(Routes.dashboard);
+          }
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -160,7 +165,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                 Center(
                   child: TextButton(
                     onPressed: () {
-                      Navigator.pushReplacementNamed(context, Routes.login);
+                      // Use Future.microtask for safe navigation
+                      Future.microtask(() {
+                        if (mounted && context.mounted) {
+                          Navigator.of(context).pushReplacementNamed(Routes.login);
+                        }
+                      });
                     },
                     child: const Text('Back to Login'),
                   ),

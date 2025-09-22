@@ -59,8 +59,6 @@ dependencies:
   # Image caching
   cached_network_image: ^3.3.0
 
-  # Environment variables
-  flutter_dotenv: ^5.1.0
 
   # URL launcher for external links
   url_launcher: ^6.2.2

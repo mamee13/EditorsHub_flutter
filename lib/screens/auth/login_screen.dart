@@ -28,26 +28,26 @@ class _LoginScreenState extends State<LoginScreen> {
 
     setState(() => _isLoading = true);
 
-    try {
-      final authProvider = Provider.of<AuthProvider>(context, listen: false);
-      await authProvider.login(
-        _emailController.text.trim(),
-        _passwordController.text,
-      );
+    final authProvider = Provider.of<AuthProvider>(context, listen: false);
+    await authProvider.login(
+      _emailController.text.trim(),
+      _passwordController.text,
+    );
 
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, Routes.dashboard);
-      }
-    } catch (e) {
-      if (mounted) {
+    if (mounted) {
+      if (authProvider.errorMessage != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
+          SnackBar(content: Text(authProvider.errorMessage!)),
         );
+      } else {
+        // Use Future.microtask for safe navigation
+        Future.microtask(() {
+          if (mounted && context.mounted) {
+            Navigator.of(context).pushReplacementNamed(Routes.dashboard);
+          }
+        });
       }
-    } finally {
-      if (mounted) {
-        setState(() => _isLoading = false);
-      }
+      setState(() => _isLoading = false);
     }
   }
 
@@ -154,7 +154,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   TextButton(
                     onPressed: () {
-                      Navigator.pushNamed(context, Routes.register);
+                      // Use Future.microtask for safe navigation
+                      Future.microtask(() {
+                        if (mounted && context.mounted) {
+                          Navigator.of(context).pushNamed(Routes.register);
+                        }
+                      });
                     },
                     child: const Text('Sign up'),
                   ),
